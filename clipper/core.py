@@ -37,7 +37,7 @@ def db():
             clip_id TEXT, channel TEXT, buffer_id TEXT, slot TEXT, posted_at TEXT);
         CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT);
     """)
-    for col in ("name TEXT", "vip INT DEFAULT 0", "bonus REAL DEFAULT 1"):  # anciennes bases
+    for col in ("name TEXT", "vip INT DEFAULT 0", "bonus REAL DEFAULT 1", "game TEXT"):  # anciennes bases
         try:
             con.execute(f"ALTER TABLE clips ADD COLUMN {col}")
         except sqlite3.OperationalError:

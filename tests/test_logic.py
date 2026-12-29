@@ -4,7 +4,7 @@ from datetime import datetime
 import numpy as np
 
 from clipper import edit, text
-from clipper.__main__ import channels_for, due_slot, handle, limit
+from clipper.__main__ import channels_for, due_slots, handle, limit
 from clipper.core import db, get_state
 
 
@@ -58,9 +58,10 @@ def test_facecam_cadre_reel():
 
 def test_creneaux():
     paris = datetime(2026, 11, 19, 18, 5)
-    assert due_slot(paris, ["12:30", "18:00"], 20) == "18:00"
-    assert due_slot(paris.replace(hour=18, minute=25), ["18:00"], 20) is None
-    assert due_slot(paris.replace(hour=0, minute=40), ["00:30"], 20) == "00:30"
+    assert due_slots(paris, ["12:30", "18:00"], 20) == ["18:00"]
+    assert due_slots(paris.replace(hour=18, minute=25), ["18:00"], 20) == []
+    assert due_slots(paris.replace(hour=0, minute=40), ["00:30"], 20) == ["00:30"]
+    assert due_slots(paris.replace(hour=19), ["14:00", "15:30", "17:30"], 240) == ["15:30", "17:30"]
 
 
 def test_textes_de_secours_et_hashtags():
@@ -72,6 +73,8 @@ def test_textes_de_secours_et_hashtags():
     assert "Crédit" in m["description"] and "Il aurait fait quoi ?" in m["description"]
     assert text.finalize({"tag": "gtarpfr"}, clip, "fr")["hashtags"] == ["gta6", "gtavi", "kaicenat"]
     assert text.finalize({}, {**clip, "name": "KaiCenat"}, "en")["title"].startswith("KaiCenat")
+    assert text.finalize({}, {**clip, "game": "Just Chatting"}, "en")["hashtags"][:2] == ["justchatting", "twitchclips"]
+    assert text.finalize({}, {**clip, "game": "Grand Theft Auto V"}, "en")["hashtags"][:2] == ["gta6", "gtavi"]
 
 
 def test_ass_mot_actif_et_echappement():

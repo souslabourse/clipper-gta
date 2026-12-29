@@ -23,7 +23,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           last=$(gh run list -R "$REPO" --workflow clipper.yml --status success -L 1 --json updatedAt -q '.[0].updatedAt')
-          fails=$(gh run list -R "$REPO" --workflow clipper.yml -L 3 --json conclusion -q '[.[] | select(.conclusion=="failure" or .conclusion=="cancelled")] | length')
+          fails=$(gh run list -R "$REPO" --workflow clipper.yml -L 3 --json conclusion -q '[.[] | select(.conclusion=="failure" or .conclusion=="timed_out")] | length')
           age=$(( ( $(date +%s) - $(date -d "${last:-1970-01-01}" +%s) ) / 3600 ))
           echo "dernier passage réussi : ${last:-jamais} (il y a ${age} h) ; échecs sur les 3 derniers : ${fails}"
           msg=""

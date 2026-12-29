@@ -115,3 +115,18 @@ jobs:
 
       - uses: actions/deploy-pages@v5
         if: always() && steps.deploy.outcome == 'failure'
+
+  # GitHub ne lance le cron que 3-4 fois par jour (fin 12/2026) : chaque passage relance le suivant ~1 h après.
+  # Si la chaîne casse, le cron la redémarre ; un passage en double en attente est annulé par la concurrence.
+  relance:
+    needs: tick
+    if: always() && (inputs.command || 'tick') == 'tick'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      actions: write
+    steps:
+      - name: Attendre puis relancer le passage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sleep 2700 && gh workflow run clipper.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f command=tick

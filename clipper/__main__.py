@@ -167,14 +167,16 @@ def redo(cfg, con):
     run(cfg, con)
 
 
-def due_slot(now, slots, window_min):
-    """Créneau 'HH:MM' en cours (entre l'heure prévue et +window), sinon None."""
+def due_slots(now, slots, window_min):
+    """Créneaux 'HH:MM' passés depuis moins de window minutes : GitHub saute souvent des passages,
+    le suivant rattrape le créneau manqué."""
+    out = []
     for s in slots:
         h, m = map(int, s.split(":"))
         start = now.replace(hour=h, minute=m, second=0, microsecond=0)
         if timedelta(0) <= now - start < timedelta(minutes=window_min):
-            return s
-    return None
+            out.append(s)
+    return out
 
 
 def channels_for(lang):
@@ -192,12 +194,15 @@ def publish(cfg, con):
         if os.environ.get(f"CLIPPER_BUFFER_KEY_{row['lang'].upper()}") and online(row):  # invité : publié tout de suite, en plus
             post_clip(cfg, con, row, row["lang"], f"vip:{row['lang']}:{now:%Y-%m-%d %H:%M}:{row['id']}", now)
     for lang, slots in pub["slots"].items():
-        slot = due_slot(now, slots, pub["window_minutes"])
-        if not slot or not os.environ.get(f"CLIPPER_BUFFER_KEY_{lang.upper()}"):
-            continue  # pas de créneau, ou langue pas encore branchée sur Buffer
-        key, day = f"{lang}:{now:%Y-%m-%d}:{slot}", f"{lang}:{now:%Y-%m-%d}:%"
-        if con.execute("SELECT 1 FROM posts WHERE slot=?", (key,)).fetchone():
+        if not os.environ.get(f"CLIPPER_BUFFER_KEY_{lang.upper()}"):
+            continue  # langue pas encore branchée sur Buffer
+        day = f"{lang}:{now:%Y-%m-%d}:%"
+        todo = [s for s in due_slots(now, slots, pub["window_minutes"])
+                if not con.execute("SELECT 1 FROM posts WHERE slot=?", (f"{lang}:{now:%Y-%m-%d}:{s}",)).fetchone()]
+        if not todo:
             continue
+        slot = todo[-1]  # un seul post par passage : le plus récent des créneaux manqués
+        key = f"{lang}:{now:%Y-%m-%d}:{slot}"
         if con.execute("SELECT COUNT(DISTINCT slot) FROM posts WHERE slot LIKE ?", (day,)).fetchone()[0] >= pub["max_per_day"]:
             continue
         oldest = (datetime.now(timezone.utc) - timedelta(hours=pub["max_clip_age_hours"])).strftime("%Y-%m-%dT%H:%M:%SZ")

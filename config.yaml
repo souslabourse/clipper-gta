@@ -3,7 +3,7 @@
 
 timezone: Europe/Paris
 
-# Catégories Twitch acceptées (noms exacts Twitch).
+# Catégories GTA (noms exacts Twitch) : bonus gta_boost. Les autres jeux sont acceptés aussi (any_game).
 games: ["Grand Theft Auto VI", "Grand Theft Auto V"]
 
 fetch:
@@ -12,7 +12,9 @@ fetch:
   min_views: 300            # en dessous, on ignore
   process_per_run: 6        # clips montés par passage
   max_ready_per_lang: 4     # stock max de clips prêts par langue (hébergement < 1 Go)
-  discover: {en: 1000, fr: 200}  # + meilleurs clips GTA de TOUT Twitch dans ces langues (vues mini)
+  discover: {en: 1000, fr: 200}  # + meilleurs clips de TOUT Twitch dans ces langues (vues mini)
+  discover_games: ["Grand Theft Auto VI", "Grand Theft Auto V", "Just Chatting", "IRL"]  # catégories de la découverte
+  any_game: true            # streamers de la liste : tous leurs clips, pas seulement GTA (29/12 : plus personne sur GTA)
 
 # Règles issues de l'analyse du 17/11/2026 (240 TikTok + 120 Shorts GTA).
 # Mises à jour automatiquement par l'analyse hebdomadaire.
@@ -24,11 +26,12 @@ rules:
   max_silence: 0.8          # temps mort coupé au-delà (s)
   hook_seconds: 2.5         # texte d'accroche affiché au début
   program_boost: 2.0        # priorité des streamers avec programme de clipping
+  gta_boost: 1.5           # priorité des clips GTA sur les autres jeux
   face_bonus: 1.5           # publication : priorité aux clips avec facecam (couverture avec un visage)
 
 publish:
   max_per_day: 6            # par langue, par plateforme (semaine de sortie de GTA 6)
-  window_minutes: 90        # GitHub lance le passage horaire avec du retard : large tolérance
+  window_minutes: 240       # GitHub saute des passages (3-4/jour fin 12/2026) : un créneau se rattrape pendant 4 h
   max_clip_age_hours: 24     # clips frais seulement (montés et publiés), avant les autres clippeurs
   slots:                    # heure de Paris
     fr: ["12:30", "15:00", "17:30", "19:00", "21:30", "23:00"]

@@ -43,7 +43,7 @@ def virality(views, created_at, now=None):
 
 
 def _clip(c, login, lang, boost=1.0, vip=()):
-    return {"id": c["id"], "login": login, "name": c.get("broadcaster_name") or login, "lang": lang,
+    return {"game_id": c.get("game_id"), "id": c["id"], "login": login, "name": c.get("broadcaster_name") or login, "lang": lang,
             "title": c["title"], "views": c["view_count"], "created_at": c["created_at"], "url": c["url"],
             "video_id": c.get("video_id") or None, "vod_offset": c.get("vod_offset"),
             "duration": c["duration"], "score": virality(c["view_count"], c["created_at"]) * boost,
@@ -54,6 +54,7 @@ def fetch_clips(cfg, streamers, removed=()):
     """Renvoie (clips, logins_introuvables). Chaque clip est un dict prêt pour la base."""
     h = _headers()
     games = {g["id"] for g in _get(h, "games", [("name", n) for n in cfg["games"]])}
+    any_game = cfg["fetch"].get("any_game", False)  # streamers de la liste : tous leurs clips, pas que GTA
     users = {u["login"]: u["id"] for u in _get(h, "users", [("login", s["login"]) for s in streamers])}
     missing = [s["login"] for s in streamers if s["login"] not in users]
     since = (datetime.now(timezone.utc) - timedelta(hours=cfg["fetch"]["lookback_hours"])).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -66,17 +67,27 @@ def fetch_clips(cfg, streamers, removed=()):
         data = _get(h, "clips", {"broadcaster_id": users[s["login"]], "first": 50, "started_at": since})
         mini = s.get("min_views", cfg["fetch"]["min_views"])
         gta = [c for c in data if c["game_id"] in games]
-        data = [c for c in gta if c["view_count"] >= mini or has_vip(c["title"], vip)]  # invité : même peu vu
+        data = [c for c in (data if any_game else gta) if c["view_count"] >= mini or has_vip(c["title"], vip)]  # invité : même peu vu
         if s["lang"] == "fr" or data:  # journal : pourquoi un streamer ne donne rien
-            print(f"{s['login']} : {len(gta)} clips GTA récents, {len(data)} ≥ {mini} vues, "
+            print(f"{s['login']} : {len(gta)} clips GTA récents, {len(data)} retenus ≥ {mini} vues, "
                   f"max {max((c['view_count'] for c in gta), default=0)} vues")
         data.sort(key=lambda c: c["view_count"], reverse=True)
         boost = s.get("boost") or (cfg["rules"]["program_boost"] if s.get("program") else 1.0)
         data = data[:per] + [c for c in data[per:] if has_vip(c["title"], vip)]
         out += [_clip(c, s["login"], s["lang"], boost, vip) for c in data]
-    disc = cfg["fetch"].get("discover")  # {langue: vues mini} : meilleurs clips de toute la catégorie GTA
+    disc = cfg["fetch"].get("discover")  # {langue: vues mini} : meilleurs clips de ces catégories, tout Twitch
     if disc:
-        out += discover(h, games, since, disc, {s["login"] for s in streamers} | set(removed), per, vip)
+        cats = cfg["fetch"].get("discover_games") or cfg["games"]
+        ids = {g["id"] for g in _get(h, "games", [("name", n) for n in cats])} | games
+        out += discover(h, ids, since, disc, {s["login"] for s in streamers} | set(removed), per, vip)
+    names = {}
+    gids = sorted({c["game_id"] for c in out if c["game_id"]})
+    for i in range(0, len(gids), 100):
+        names.update({g["id"]: g["name"] for g in _get(h, "games", [("id", x) for x in gids[i:i + 100]])})
+    for c in out:
+        if c["game_id"] in games:
+            c["score"] *= cfg["rules"].get("gta_boost", 1.0)  # le compte reste d'abord GTA
+        c["game"] = names.get(c.pop("game_id"), "")
     return out, missing
 
 

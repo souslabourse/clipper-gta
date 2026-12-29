@@ -8,7 +8,7 @@ import sys
 import requests
 
 PROMPT = {
-    "fr": "Tu écris le titre TikTok d'un clip GTA 6, en français familier mais SANS faute d'orthographe.\n"
+    "fr": "Tu écris le titre TikTok d'un clip de stream ({game}), en français familier mais SANS faute d'orthographe.\n"
           "Streamer : {login}. Titre Twitch du clip : \"{title}\". Ce qui est dit : \"{transcript}\".\n"
           "Le titre raconte ce qui se passe dans CE clip, avec un détail concret tiré de ce qui est dit "
           "(un objet, un lieu, une personne, une phrase), et donne envie de voir la fin sans la dévoiler.\n"
@@ -22,7 +22,7 @@ PROMPT = {
           "question : une question courte aux spectateurs sur ce clip, pour qu'ils répondent en commentaire.\n"
           "tag : un seul hashtag sur le sujet du clip (sans #).\n"
           "Réponds uniquement en JSON : {{\"hook\": \"...\", \"title\": \"...\", \"question\": \"...\", \"tag\": \"...\"}}",
-    "en": "You write the TikTok title of a GTA 6 clip in casual but correct US English.\n"
+    "en": "You write the TikTok title of a stream clip ({game}) in casual but correct US English.\n"
           "Streamer: {login}. Twitch clip title: \"{title}\". What is said: \"{transcript}\".\n"
           "The title tells what happens in THIS clip, with one concrete detail taken from what is said "
           "(an object, a place, a person, a line), and makes people want to see the ending without spoiling it.\n"
@@ -109,7 +109,7 @@ def _ask(model, prompt, temperature):
 
 def generate(clip, transcript, lang, model, recent=()):
     name = clip.get("name") or clip["login"]
-    prompt = PROMPT[lang].format(login=name, title=clean_twitch_title(clip["title"]), transcript=transcript[:1500],
+    prompt = PROMPT[lang].format(login=name, game=clip.get("game") or "GTA 6", title=clean_twitch_title(clip["title"]), transcript=transcript[:1500],
                                  recent=" | ".join(recent[:12]) or "aucun")
     data, usable = {}, None
     for temperature in (0.7, 0.9, 1.0):  # on redemande si le titre est interdit ou déjà publié
@@ -135,7 +135,9 @@ def finalize(data, clip, lang):
     title = str(data.get("title") or f"{name} : {clean_twitch_title(clip['title'])} 💀")[:90]
     hook = str(data.get("hook") or clean_twitch_title(clip["title"]))[:40]
     tag = re.sub(r"[^\w]", "", str(data.get("tag") or "")).lower()
-    tags = ["gta6", "gtavi", login.lower()] + ([tag] if tag and not any(b in tag for b in BAD_TAGS) else [])
+    game = (clip.get("game") or "").lower()
+    base = ["gta6", "gtavi"] if not game or "grand theft auto" in game else [re.sub(r"\W", "", game), "twitchclips"]
+    tags = [*base, login.lower()] + ([tag] if tag and not any(b in tag for b in BAD_TAGS) else [])
     tags = list(dict.fromkeys(tags))
     question = str(data.get("question") or "").strip()
     credit = "Crédit" if lang == "fr" else "Credit"
